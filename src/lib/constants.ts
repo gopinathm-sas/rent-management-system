@@ -24,6 +24,29 @@ export const DISCOUNTED_WATER_ROOMS = ['11', '12']; // Set check done via includ
 export const WATER_UNITS_MULTIPLIER = 10;
 export const RENT_WATER_SERVICE_CHARGE = 60;
 
+export const DEFAULT_WATER_BILL_TEMPLATE = `Hi {{tenantName}},
+
+Water Bill - {{month}}
+No of Ltrs - {{liters}}
+
+Breakdown:
+- Rent: {{rent}}
+- Garbage Bill: {{garbage}}
+- Water Bill: {{water}}
+
+*Total Amount: {{total}}*{{upiSection}}`;
+
+export const DEFAULT_RENT_REMINDER_TEMPLATE = `Hi {{tenantName}},
+
+Your rent for {{month}} is pending.
+
+Breakdown:
+- Rent: {{rent}}
+- Water Bill: {{water}}
+- Garbage Bill: {{garbage}}
+
+*Total Amount: {{total}}*{{upiSection}}`;
+
 export const DEFAULT_APP_SETTINGS: AppSettings = {
     upiId: '',
     payeeName: 'Munirathnam Illam',
@@ -39,5 +62,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
     rentRevisionPct: 10,
     propertyName: 'Munirathnam Illam',
     ownerPhone: '',
-    ownerEmail: ''
+    ownerEmail: '',
+    whatsappWaterBillTemplate: DEFAULT_WATER_BILL_TEMPLATE,
+    whatsappRentReminderTemplate: DEFAULT_RENT_REMINDER_TEMPLATE
 };

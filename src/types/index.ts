@@ -130,6 +130,10 @@ export interface AppSettings {
     propertyName?: string;
     ownerPhone?: string;
     ownerEmail?: string;
+
+    // WhatsApp Message Templates
+    whatsappWaterBillTemplate?: string;
+    whatsappRentReminderTemplate?: string;
 }
 
 export type DiaryNoteColor = 'yellow' | 'green' | 'pink' | 'blue' | 'purple' | 'orange';

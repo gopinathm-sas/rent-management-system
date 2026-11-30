@@ -8,17 +8,15 @@ import {
     QrCode,
     Save,
     Building2,
-    CheckCircle2,
     MessageSquare,
-    DollarSign,
     Droplets,
-    Phone,
-    Info,
     RotateCcw,
     Smartphone,
-    Database
+    Database,
+    Edit3
 } from 'lucide-react';
-import { DEFAULT_APP_SETTINGS } from '../lib/constants';
+import { DEFAULT_APP_SETTINGS, DEFAULT_WATER_BILL_TEMPLATE, DEFAULT_RENT_REMINDER_TEMPLATE } from '../lib/constants';
+import { buildUpiFooter, renderWhatsAppTemplate } from '../lib/utils';
 import { AppSettings } from '../types';
 import AdminMigration from './AdminMigration';
 
@@ -30,9 +28,10 @@ export default function Settings() {
 
     const [formData, setFormData] = useState<AppSettings>(DEFAULT_APP_SETTINGS);
     const [saving, setSaving] = useState(false);
-    const [activeTab, setActiveTab] = useState<'payment' | 'billing' | 'property' | 'migration'>(
-        tabParam === 'migration' ? 'migration' : 'payment'
+    const [activeTab, setActiveTab] = useState<'payment' | 'templates' | 'billing' | 'property' | 'migration'>(
+        tabParam === 'migration' ? 'migration' : tabParam === 'templates' ? 'templates' : 'payment'
     );
+    const [previewType, setPreviewType] = useState<'water' | 'rent'>('water');
 
     useEffect(() => {
         if (settings) {
@@ -77,11 +76,39 @@ export default function Settings() {
     const sampleWater = Math.round(sampleUnits * (formData.defaultWaterRate || 0.25));
     const sampleTotal = sampleRent + sampleGarbage + sampleWater;
 
-    const upiFooter = formData.upiId
-        ? `\n\nPlease transfer the amount to:\n*UPI ID:* ${formData.upiId}${formData.payeeName ? ` (${formData.payeeName})` : ''}${formData.upiPhone ? `\n*GPay / PhonePe:* ${formData.upiPhone}` : ''}\n\n_${formData.paymentNote || 'Please share the payment screenshot once transferred.'}_`
-        : '\n\nPlease pay at the earliest.';
+    const upiFooter = buildUpiFooter(formData);
 
-    const sampleWaterBillMessage = `Hi ${sampleTenant},\n\nWater Bill - ${sampleMonth}\nNo of Ltrs - ${sampleUnits.toLocaleString('en-IN')}\n\nBreakdown:\n- Rent: ₹${sampleRent.toLocaleString('en-IN')}\n- Garbage Bill: ₹${sampleGarbage.toLocaleString('en-IN')}\n- Water Bill: ₹${sampleWater.toLocaleString('en-IN')}\n\n*Total Amount: ₹${sampleTotal.toLocaleString('en-IN')}*${upiFooter}`;
+    const commonPreviewVars = {
+        tenantName: sampleTenant,
+        month: sampleMonth,
+        liters: sampleUnits.toLocaleString('en-IN'),
+        rent: `₹${sampleRent.toLocaleString('en-IN')}`,
+        garbage: `₹${sampleGarbage.toLocaleString('en-IN')}`,
+        water: `₹${sampleWater.toLocaleString('en-IN')}`,
+        total: `₹${sampleTotal.toLocaleString('en-IN')}`,
+        upiSection: upiFooter,
+        upiId: formData.upiId || '',
+        payeeName: formData.payeeName || '',
+        upiPhone: formData.upiPhone || '',
+        paymentNote: formData.paymentNote || ''
+    };
+
+    const sampleWaterBillMessage = renderWhatsAppTemplate(
+        formData.whatsappWaterBillTemplate,
+        DEFAULT_WATER_BILL_TEMPLATE,
+        commonPreviewVars
+    );
+
+    const sampleRentReminderMessage = renderWhatsAppTemplate(
+        formData.whatsappRentReminderTemplate,
+        DEFAULT_RENT_REMINDER_TEMPLATE,
+        commonPreviewVars
+    );
+
+    const appendPlaceholder = (field: 'whatsappWaterBillTemplate' | 'whatsappRentReminderTemplate', placeholder: string) => {
+        const current = formData[field] ?? (field === 'whatsappWaterBillTemplate' ? DEFAULT_WATER_BILL_TEMPLATE : DEFAULT_RENT_REMINDER_TEMPLATE);
+        handleChange(field, `${current}${placeholder}`);
+    };
 
     if (loading) {
         return <div className="p-12 text-center text-slate-400">Loading settings...</div>;
@@ -137,6 +164,17 @@ export default function Settings() {
                 >
                     <QrCode size={16} />
                     <span>Payment & UPI Details</span>
+                </button>
+                <button
+                    onClick={() => setActiveTab('templates')}
+                    className={`flex items-center gap-2 px-5 py-2.5 rounded-2xl font-bold text-xs transition-all ${
+                        activeTab === 'templates'
+                            ? 'bg-emerald-100 text-emerald-950 shadow-sm ring-1 ring-emerald-300'
+                            : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100'
+                    }`}
+                >
+                    <MessageSquare size={16} />
+                    <span>WhatsApp Templates</span>
                 </button>
                 <button
                     onClick={() => setActiveTab('billing')}
@@ -315,6 +353,131 @@ export default function Settings() {
                             </div>
                         )}
 
+                        {/* TAB 2: WHATSAPP MESSAGE TEMPLATES */}
+                        {activeTab === 'templates' && (
+                            <div className="space-y-6">
+                                {/* Water Bill Template Card */}
+                                <div className="bg-white p-6 sm:p-7 rounded-3xl border border-slate-200/80 shadow-sm space-y-4">
+                                    <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                                        <div className="flex items-center gap-3">
+                                            <div className="p-3 bg-emerald-50 text-emerald-600 rounded-2xl">
+                                                <MessageSquare size={22} />
+                                            </div>
+                                            <div>
+                                                <h3 className="text-base font-extrabold text-slate-900">Water Bill Message Template</h3>
+                                                <p className="text-xs text-slate-400">Used when sending monthly Water + Rent bills from the Water Bill page</p>
+                                            </div>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                handleChange('whatsappWaterBillTemplate', DEFAULT_WATER_BILL_TEMPLATE);
+                                                setPreviewType('water');
+                                                showToast('Water bill template reset to default', 'info');
+                                            }}
+                                            className="px-3 py-1.5 text-xs font-bold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 rounded-xl transition flex items-center gap-1.5 shrink-0"
+                                        >
+                                            <RotateCcw size={13} /> Reset Default
+                                        </button>
+                                    </div>
+
+                                    <div className="space-y-2">
+                                        <textarea
+                                            rows={11}
+                                            value={formData.whatsappWaterBillTemplate ?? DEFAULT_WATER_BILL_TEMPLATE}
+                                            onFocus={() => setPreviewType('water')}
+                                            onChange={(e) => {
+                                                setPreviewType('water');
+                                                handleChange('whatsappWaterBillTemplate', e.target.value);
+                                            }}
+                                            placeholder={DEFAULT_WATER_BILL_TEMPLATE}
+                                            className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl font-mono text-xs sm:text-sm text-slate-800 focus:bg-white focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 outline-none transition leading-relaxed"
+                                        />
+                                        <div className="space-y-1.5 pt-1">
+                                            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">
+                                                Click to insert placeholder:
+                                            </span>
+                                            <div className="flex flex-wrap gap-1.5">
+                                                {['{{tenantName}}', '{{month}}', '{{liters}}', '{{rent}}', '{{garbage}}', '{{water}}', '{{total}}', '{{upiSection}}', '{{upiId}}', '{{payeeName}}', '{{upiPhone}}', '{{paymentNote}}'].map((tag) => (
+                                                    <button
+                                                        key={tag}
+                                                        type="button"
+                                                        onClick={() => {
+                                                            setPreviewType('water');
+                                                            appendPlaceholder('whatsappWaterBillTemplate', tag);
+                                                        }}
+                                                        className="px-2 py-1 text-[11px] font-mono font-bold bg-slate-100 hover:bg-emerald-50 text-slate-700 hover:text-emerald-800 border border-slate-200 hover:border-emerald-300 rounded-lg transition"
+                                                    >
+                                                        {tag}
+                                                    </button>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* Pending Rent Reminder Template Card */}
+                                <div className="bg-white p-6 sm:p-7 rounded-3xl border border-slate-200/80 shadow-sm space-y-4">
+                                    <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                                        <div className="flex items-center gap-3">
+                                            <div className="p-3 bg-amber-50 text-amber-600 rounded-2xl">
+                                                <MessageSquare size={22} />
+                                            </div>
+                                            <div>
+                                                <h3 className="text-base font-extrabold text-slate-900">Pending Rent Reminder Template</h3>
+                                                <p className="text-xs text-slate-400">Used when sending pending rent reminders from the Dashboard</p>
+                                            </div>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                handleChange('whatsappRentReminderTemplate', DEFAULT_RENT_REMINDER_TEMPLATE);
+                                                setPreviewType('rent');
+                                                showToast('Rent reminder template reset to default', 'info');
+                                            }}
+                                            className="px-3 py-1.5 text-xs font-bold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 rounded-xl transition flex items-center gap-1.5 shrink-0"
+                                        >
+                                            <RotateCcw size={13} /> Reset Default
+                                        </button>
+                                    </div>
+
+                                    <div className="space-y-2">
+                                        <textarea
+                                            rows={10}
+                                            value={formData.whatsappRentReminderTemplate ?? DEFAULT_RENT_REMINDER_TEMPLATE}
+                                            onFocus={() => setPreviewType('rent')}
+                                            onChange={(e) => {
+                                                setPreviewType('rent');
+                                                handleChange('whatsappRentReminderTemplate', e.target.value);
+                                            }}
+                                            placeholder={DEFAULT_RENT_REMINDER_TEMPLATE}
+                                            className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl font-mono text-xs sm:text-sm text-slate-800 focus:bg-white focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 outline-none transition leading-relaxed"
+                                        />
+                                        <div className="space-y-1.5 pt-1">
+                                            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">
+                                                Click to insert placeholder:
+                                            </span>
+                                            <div className="flex flex-wrap gap-1.5">
+                                                {['{{tenantName}}', '{{month}}', '{{rent}}', '{{water}}', '{{garbage}}', '{{total}}', '{{upiSection}}', '{{upiId}}', '{{payeeName}}', '{{upiPhone}}', '{{paymentNote}}'].map((tag) => (
+                                                    <button
+                                                        key={tag}
+                                                        type="button"
+                                                        onClick={() => {
+                                                            setPreviewType('rent');
+                                                            appendPlaceholder('whatsappRentReminderTemplate', tag);
+                                                        }}
+                                                        className="px-2 py-1 text-[11px] font-mono font-bold bg-slate-100 hover:bg-amber-50 text-slate-700 hover:text-amber-800 border border-slate-200 hover:border-amber-300 rounded-lg transition"
+                                                    >
+                                                        {tag}
+                                                    </button>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+
                         {/* TAB 2: BILLING & UTILITY DEFAULTS */}
                         {activeTab === 'billing' && (
                             <div className="bg-white p-6 sm:p-7 rounded-3xl border border-slate-200/80 shadow-sm space-y-5">
@@ -455,17 +618,54 @@ export default function Settings() {
                             <div className="flex items-center gap-2 text-emerald-400 text-xs font-bold uppercase tracking-wider">
                                 <Smartphone size={16} /> Live WhatsApp Preview
                             </div>
-                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                                Real-time
-                            </span>
+                            <div className="flex items-center gap-2">
+                                {activeTab !== 'templates' && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setActiveTab('templates')}
+                                        className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/30 transition flex items-center gap-1"
+                                    >
+                                        <Edit3 size={11} /> Edit Template
+                                    </button>
+                                )}
+                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                                    Real-time
+                                </span>
+                            </div>
                         </div>
 
-                        <div className="space-y-2">
-                            <span className="text-xs font-bold text-slate-400">Generated Message Simulator:</span>
+                        <div className="space-y-3">
+                            <div className="flex items-center justify-between gap-2">
+                                <span className="text-xs font-bold text-slate-400">Generated Message Simulator:</span>
+                                <div className="flex bg-slate-800 p-0.5 rounded-xl border border-slate-700">
+                                    <button
+                                        type="button"
+                                        onClick={() => setPreviewType('water')}
+                                        className={`px-2.5 py-1 text-[11px] font-bold rounded-lg transition ${
+                                            previewType === 'water'
+                                                ? 'bg-emerald-500 text-slate-950'
+                                                : 'text-slate-400 hover:text-white'
+                                        }`}
+                                    >
+                                        Water Bill
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setPreviewType('rent')}
+                                        className={`px-2.5 py-1 text-[11px] font-bold rounded-lg transition ${
+                                            previewType === 'rent'
+                                                ? 'bg-emerald-500 text-slate-950'
+                                                : 'text-slate-400 hover:text-white'
+                                        }`}
+                                    >
+                                        Rent Reminder
+                                    </button>
+                                </div>
+                            </div>
                             {/* Phone Chat Bubble Simulation */}
                             <div className="bg-[#0b141a] p-4 rounded-2xl border border-slate-800 font-sans text-xs text-slate-200 shadow-inner leading-relaxed whitespace-pre-line select-text">
                                 <div className="bg-[#202c33] p-3.5 rounded-2xl rounded-tl-sm text-slate-100 border border-white/5 space-y-1">
-                                    {sampleWaterBillMessage}
+                                    {previewType === 'water' ? sampleWaterBillMessage : sampleRentReminderMessage}
                                 </div>
                             </div>
                         </div>

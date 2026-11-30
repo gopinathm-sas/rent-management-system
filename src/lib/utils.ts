@@ -404,3 +404,34 @@ export function formatTimeShort(isoString?: string): string {
         return '';
     }
 }
+
+/**
+ * Builds the formatted UPI payment footer block from global AppSettings.
+ */
+export function buildUpiFooter(settings?: { upiId?: string; payeeName?: string; upiPhone?: string; paymentNote?: string } | null): string {
+    if (!settings?.upiId) {
+        return '\n\nPlease pay at the earliest.';
+    }
+    const payeePart = settings.payeeName ? ` (${settings.payeeName})` : '';
+    const phonePart = settings.upiPhone ? `\n*GPay / PhonePe:* ${settings.upiPhone}` : '';
+    const noteText = settings.paymentNote || 'Please share the payment screenshot once transferred.';
+    return `\n\nPlease transfer the amount to:\n*UPI ID:* ${settings.upiId}${payeePart}${phonePart}\n\n_${noteText}_`;
+}
+
+/**
+ * Renders a WhatsApp message template by substituting {{variable}} placeholders.
+ */
+export function renderWhatsAppTemplate(
+    template: string | undefined | null,
+    fallbackTemplate: string,
+    variables: Record<string, string | number | undefined | null>
+): string {
+    const activeTemplate = (template && template.trim().length > 0) ? template : fallbackTemplate;
+    return activeTemplate.replace(/\{\{(\w+)\}\}/g, (match, key) => {
+        if (Object.prototype.hasOwnProperty.call(variables, key)) {
+            const val = variables[key];
+            return val !== undefined && val !== null ? String(val) : '';
+        }
+        return match;
+    });
+}

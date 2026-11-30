@@ -15,11 +15,13 @@ import {
     computeWaterForMonth,
     isOccupiedRecord,
     formatINR,
-    MONTHS
+    MONTHS,
+    buildUpiFooter,
+    renderWhatsAppTemplate
 } from '../lib/utils';
 import { ChevronLeft, ChevronRight, AlertCircle, Clock, Home, Wallet, TrendingUp, TrendingDown } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { IMMUTABLE_ROOMS_DATA, RENT_WATER_SERVICE_CHARGE, DEFAULT_WATER_RATE } from '../lib/constants';
+import { IMMUTABLE_ROOMS_DATA, RENT_WATER_SERVICE_CHARGE, DEFAULT_WATER_RATE, DEFAULT_RENT_REMINDER_TEMPLATE } from '../lib/constants';
 
 const WhatsAppIcon = ({ size = 20, className = "" }) => (
     <svg
@@ -364,11 +366,25 @@ export default function Dashboard() {
                                             : item.pendingMonths[0];
 
                                         const fullMonthsText = item.pendingMonths.join(', ');
-                                        const upiFooter = settings?.upiId
-                                            ? `\n\nPlease transfer the amount to:\n*UPI ID:* ${settings.upiId}${settings.payeeName ? ` (${settings.payeeName})` : ''}${settings.upiPhone ? `\n*GPay / PhonePe:* ${settings.upiPhone}` : ''}\n\n_${settings.paymentNote || 'Please share the payment screenshot once transferred.'}_`
-                                            : '\n\nPlease pay at the earliest.';
+                                        const upiFooter = buildUpiFooter(settings);
 
-                                        const msg = `Hi ${item.tenantName},\n\nYour rent for ${fullMonthsText} is pending.\n\nBreakdown:\n- Rent: ${formatINR(item.totalRentPending)}\n- Water Bill: ${formatINR(item.totalWaterPending)}\n- Garbage Bill: ${formatINR(item.totalGarbagePending)}\n\n*Total Amount: ${formatINR(item.totalPending)}*${upiFooter}`;
+                                        const msg = renderWhatsAppTemplate(
+                                            settings?.whatsappRentReminderTemplate,
+                                            DEFAULT_RENT_REMINDER_TEMPLATE,
+                                            {
+                                                tenantName: item.tenantName,
+                                                month: fullMonthsText,
+                                                rent: formatINR(item.totalRentPending),
+                                                water: formatINR(item.totalWaterPending),
+                                                garbage: formatINR(item.totalGarbagePending),
+                                                total: formatINR(item.totalPending),
+                                                upiSection: upiFooter,
+                                                upiId: settings?.upiId || '',
+                                                payeeName: settings?.payeeName || '',
+                                                upiPhone: settings?.upiPhone || '',
+                                                paymentNote: settings?.paymentNote || ''
+                                            }
+                                        );
                                         const waLink = `https://wa.me/91${item.phone}?text=${encodeURIComponent(msg)}`;
 
                                         return (

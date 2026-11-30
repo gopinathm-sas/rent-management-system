@@ -13,9 +13,11 @@ import {
     WATER_UNITS_MULTIPLIER,
     getPrevYearMonth,
     getEffectiveRent,
-    RENT_WATER_SERVICE_CHARGE
+    RENT_WATER_SERVICE_CHARGE,
+    buildUpiFooter,
+    renderWhatsAppTemplate
 } from '../lib/utils';
-import { IMMUTABLE_ROOMS_DATA } from '../lib/constants';
+import { IMMUTABLE_ROOMS_DATA, DEFAULT_WATER_BILL_TEMPLATE } from '../lib/constants';
 import { ChevronLeft, ChevronRight, Droplets, RotateCcw, AlertTriangle, Save, Camera, Loader2, Trash2, Undo2 } from 'lucide-react';
 import { doc, updateDoc, writeBatch, deleteField } from 'firebase/firestore';
 import { db } from '../services/firebase';
@@ -809,11 +811,26 @@ export default function WaterBill() {
                                             const garbageAmount = settings?.defaultServiceCharge ?? RENT_WATER_SERVICE_CHARGE;
                                             const totalAmount = rentAmount + garbageAmount + amount;
 
-                                            const upiFooter = settings?.upiId
-                                                ? `\n\nPlease transfer the amount to:\n*UPI ID:* ${settings.upiId}${settings.payeeName ? ` (${settings.payeeName})` : ''}${settings.upiPhone ? `\n*GPay / PhonePe:* ${settings.upiPhone}` : ''}\n\n_${settings.paymentNote || 'Please share the payment screenshot once transferred.'}_`
-                                                : '\n\nPlease pay at the earliest.';
+                                            const upiFooter = buildUpiFooter(settings);
 
-                                            const msg = `Hi ${tenantName},\n\nWater Bill - ${monthLabel}\nNo of Ltrs - ${units.toLocaleString('en-IN')}\n\nBreakdown:\n- Rent: ₹${rentAmount.toLocaleString('en-IN')}\n- Garbage Bill: ₹${garbageAmount.toLocaleString('en-IN')}\n- Water Bill: ₹${amount.toLocaleString('en-IN')}\n\n*Total Amount: ₹${totalAmount.toLocaleString('en-IN')}*${upiFooter}`;
+                                            const msg = renderWhatsAppTemplate(
+                                                settings?.whatsappWaterBillTemplate,
+                                                DEFAULT_WATER_BILL_TEMPLATE,
+                                                {
+                                                    tenantName,
+                                                    month: monthLabel,
+                                                    liters: units.toLocaleString('en-IN'),
+                                                    rent: `₹${rentAmount.toLocaleString('en-IN')}`,
+                                                    garbage: `₹${garbageAmount.toLocaleString('en-IN')}`,
+                                                    water: `₹${amount.toLocaleString('en-IN')}`,
+                                                    total: `₹${totalAmount.toLocaleString('en-IN')}`,
+                                                    upiSection: upiFooter,
+                                                    upiId: settings?.upiId || '',
+                                                    payeeName: settings?.payeeName || '',
+                                                    upiPhone: settings?.upiPhone || '',
+                                                    paymentNote: settings?.paymentNote || ''
+                                                }
+                                            );
 
                                             waLink = `https://wa.me/91${phone}?text=${encodeURIComponent(msg)}`;
                                             isValidCalc = true;
