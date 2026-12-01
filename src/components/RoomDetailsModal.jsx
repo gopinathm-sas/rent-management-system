@@ -9,13 +9,16 @@ import {
     formatMonthLabel,
     getMonthKey,
     getPrevYearMonth,
-    getRentRevisionDetails
+    getRentRevisionDetails,
+    getCurrentMonthBillSummary,
+    formatINR,
+    RENT_WATER_SERVICE_CHARGE
 } from '../lib/utils';
 import { getClearedDocumentUploadFields, hasTenantIdentityChanged } from '../lib/tenantDocuments';
 
 export default function RoomDetailsModal({ room, tenant, onClose }) {
     if (!room) return null;
-    const { updateTenant, createTenant } = useData();
+    const { updateTenant, createTenant, settings } = useData();
     const { showToast, confirm } = useUI();
     const [viewingTextModal, setViewingTextModal] = useState(null); // null | { title, value }
 
@@ -262,6 +265,11 @@ export default function RoomDetailsModal({ room, tenant, onClose }) {
         setExpandedSection(prev => prev === section ? null : section);
     };
 
+    const billSummary = useMemo(() => {
+        const serviceCharge = settings?.defaultServiceCharge ?? RENT_WATER_SERVICE_CHARGE;
+        return getCurrentMonthBillSummary(tenant, room?.roomNo, serviceCharge);
+    }, [tenant, room?.roomNo, settings?.defaultServiceCharge]);
+
     const handleInputChange = (fieldKey, value) => {
         // Validation for Phone: Numeric only & max 10 chars
         if (fieldKey === 'phone') {
@@ -482,6 +490,7 @@ export default function RoomDetailsModal({ room, tenant, onClose }) {
                                     <Field label="Email" value={tenant.email} fieldKey="email" type="email" isEditing={isEditing} editForm={editForm} onChange={handleInputChange} />
                                     <Field label="Move-in Date" value={tenant.joinDate} fieldKey="joinDate" type="date" isEditing={isEditing} editForm={editForm} onChange={handleInputChange} />
                                     <Field label="Room ID" value={room.roomId} />
+                                    <CurrentMonthBillField billSummary={billSummary} />
                                 </div>
                             ) : (
                                 <div className="text-center py-4 text-slate-400 text-sm">No tenant assigned.</div>
@@ -1202,3 +1211,78 @@ const Field = ({ label, value, fieldKey, type = "text", step, isEditing, editFor
         )}
     </div>
 );
+
+const TRAFFIC_STYLES = {
+    red: {
+        box: 'bg-rose-50 border-rose-300 text-rose-900',
+        badge: 'bg-rose-600 text-white',
+        amount: 'text-rose-700',
+        sub: 'text-rose-700/80',
+        label: 'PENDING'
+    },
+    green: {
+        box: 'bg-emerald-50 border-emerald-300 text-emerald-900',
+        badge: 'bg-emerald-600 text-white',
+        amount: 'text-emerald-700',
+        sub: 'text-emerald-700/80',
+        label: 'PAID'
+    },
+    purple: {
+        box: 'bg-purple-50 border-purple-300 text-purple-900',
+        badge: 'bg-purple-600 text-white',
+        amount: 'text-purple-700',
+        sub: 'text-purple-700/80',
+        label: 'PARTIAL'
+    },
+    slate: {
+        box: 'bg-slate-50 border-slate-200 text-slate-700',
+        badge: 'bg-slate-500 text-white',
+        amount: 'text-slate-700',
+        sub: 'text-slate-500',
+        label: 'N/A'
+    }
+};
+
+const CurrentMonthBillField = ({ billSummary }) => {
+    if (!billSummary) return null;
+    const style = TRAFFIC_STYLES[billSummary.trafficColor] || TRAFFIC_STYLES.slate;
+
+    if (billSummary.status === 'Adjusted' || billSummary.status === 'NotBilled') {
+        return (
+            <div>
+                <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
+                    {billSummary.monthLabel} Bill
+                </label>
+                <div className={`rounded-xl border px-3 py-2 ${style.box}`}>
+                    <span className="text-xs font-bold">
+                        {billSummary.status === 'Adjusted' ? 'Adjusted in SD' : 'Not Billed Yet'}
+                    </span>
+                </div>
+            </div>
+        );
+    }
+
+    return (
+        <div>
+            <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
+                {billSummary.monthLabel} Bill
+            </label>
+            <div className={`rounded-xl border px-3 py-2 ${style.box}`}>
+                <div className="flex items-center justify-between gap-2">
+                    <span className={`text-sm font-extrabold ${style.amount}`}>
+                        {formatINR(billSummary.displayAmount)}
+                        {billSummary.status === 'Partial' && (
+                            <span className="text-[10px] font-bold ml-1">paid</span>
+                        )}
+                    </span>
+                    <span className={`text-[9px] font-extrabold uppercase tracking-wider px-1.5 py-0.5 rounded ${style.badge}`}>
+                        {style.label}
+                    </span>
+                </div>
+                <div className={`text-[10px] font-semibold mt-1 leading-snug ${style.sub}`}>
+                    Rent {formatINR(billSummary.rent)} + Water {billSummary.hasWaterReading ? formatINR(billSummary.water) : 'Pending'} + Garbage {formatINR(billSummary.garbage)}
+                </div>
+            </div>
+        </div>
+    );
+};

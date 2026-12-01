@@ -435,3 +435,140 @@ export function renderWhatsAppTemplate(
         return match;
     });
 }
+
+export interface CurrentMonthBillSummary {
+    monthKey: string;
+    monthLabel: string;
+    status: 'Paid' | 'Pending' | 'Partial' | 'Adjusted' | 'NotBilled';
+    trafficColor: 'green' | 'red' | 'purple' | 'slate';
+    rent: number;
+    water: number;
+    hasWaterReading: boolean;
+    garbage: number;
+    totalDue: number;
+    paidAmount: number;
+    displayAmount: number;
+}
+
+/**
+ * Computes the active billing month (current month - 1) rent, water, and garbage
+ * summary along with its traffic-light payment status for the Tenant Information card.
+ */
+export function getCurrentMonthBillSummary(
+    tenant: Tenant | null | undefined,
+    roomNo: string | null | undefined,
+    serviceCharge: number = RENT_WATER_SERVICE_CHARGE,
+    now: Date = new Date()
+): CurrentMonthBillSummary {
+    const prev = getPrevYearMonth(now.getFullYear(), now.getMonth());
+    const monthKey = getMonthKey(prev.year, prev.monthIndex);
+    const monthLabel = formatMonthLabel(prev.year, prev.monthIndex);
+    const garbage = Number.isFinite(Number(serviceCharge)) ? Number(serviceCharge) : RENT_WATER_SERVICE_CHARGE;
+
+    if (!tenant) {
+        return {
+            monthKey,
+            monthLabel,
+            status: 'NotBilled',
+            trafficColor: 'slate',
+            rent: 0,
+            water: 0,
+            hasWaterReading: false,
+            garbage,
+            totalDue: 0,
+            paidAmount: 0,
+            displayAmount: 0
+        };
+    }
+
+    if (tenant.isEvictionConfirmed || isEvictionMonth(tenant, prev.year, prev.monthIndex)) {
+        return {
+            monthKey,
+            monthLabel,
+            status: 'Adjusted',
+            trafficColor: 'slate',
+            rent: 0,
+            water: 0,
+            hasWaterReading: false,
+            garbage,
+            totalDue: 0,
+            paidAmount: 0,
+            displayAmount: 0
+        };
+    }
+
+    const rawStatus = tenant.paymentHistory?.[monthKey] || 'Pending';
+    if (rawStatus !== 'Paid' && rawStatus !== 'Rent Only' && isMonthBeforeJoinDate(monthKey, tenant.joinDate)) {
+        return {
+            monthKey,
+            monthLabel,
+            status: 'NotBilled',
+            trafficColor: 'slate',
+            rent: 0,
+            water: 0,
+            hasWaterReading: false,
+            garbage,
+            totalDue: 0,
+            paidAmount: 0,
+            displayAmount: 0
+        };
+    }
+
+    const rent = getEffectiveRent(tenant, prev.year, prev.monthIndex);
+    const effectiveWaterRate = Number(tenant.waterRate) || getDefaultWaterRateForRoom(roomNo || null);
+    const waterCalc = computeWaterForMonth(tenant, prev.year, prev.monthIndex, effectiveWaterRate);
+    const hasWaterReading = waterCalc?.amount !== null && waterCalc?.amount !== undefined;
+    const water = hasWaterReading ? Number(waterCalc.amount) : 0;
+    const totalDue = rent + water + garbage;
+
+    const storedTotal = Number(tenant.paymentTotals?.[monthKey]);
+    const hasStoredTotal = Number.isFinite(storedTotal) && storedTotal > 0;
+
+    if (rawStatus === 'Paid') {
+        const paidAmount = hasStoredTotal ? storedTotal : totalDue;
+        return {
+            monthKey,
+            monthLabel,
+            status: 'Paid',
+            trafficColor: 'green',
+            rent,
+            water,
+            hasWaterReading,
+            garbage,
+            totalDue,
+            paidAmount,
+            displayAmount: paidAmount
+        };
+    }
+
+    if (rawStatus === 'Rent Only') {
+        const paidAmount = hasStoredTotal ? storedTotal : rent;
+        return {
+            monthKey,
+            monthLabel,
+            status: 'Partial',
+            trafficColor: 'purple',
+            rent,
+            water,
+            hasWaterReading,
+            garbage,
+            totalDue,
+            paidAmount,
+            displayAmount: paidAmount
+        };
+    }
+
+    return {
+        monthKey,
+        monthLabel,
+        status: 'Pending',
+        trafficColor: 'red',
+        rent,
+        water,
+        hasWaterReading,
+        garbage,
+        totalDue,
+        paidAmount: 0,
+        displayAmount: totalDue
+    };
+}
