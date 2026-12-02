@@ -31,7 +31,7 @@ import {
 } from 'lucide-react';
 
 export default function Analytics() {
-    const { rooms, tenants, expenses, loading } = useData();
+    const { rooms, tenants, expenses, settings, loading } = useData();
 
     // Total rooms in the property
     const totalRoomsCount = Object.keys(IMMUTABLE_ROOMS_DATA).length;
@@ -948,7 +948,7 @@ export default function Analytics() {
                             <Clock size={14} className="text-amber-600" /> Escalation Radar
                         </div>
                         <p className="text-slate-600 leading-relaxed">
-                            {rentRevisions.length > 0 ? `${rentRevisions.length} room(s) are due or upcoming for 10% annual rent revision.` : `All tenant rent revisions are up to date.`}
+                            {rentRevisions.length > 0 ? `${rentRevisions.length} room(s) are due or upcoming for ${settings?.rentRevisionPct ?? 10}% annual rent revision.` : `All tenant rent revisions are up to date.`}
                         </p>
                     </div>
                 </div>

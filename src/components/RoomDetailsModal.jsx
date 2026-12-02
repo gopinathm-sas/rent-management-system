@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { X, ChevronDown, ChevronUp, User, CreditCard, Home, Edit2, Save, Link as LinkIcon, ExternalLink, Trash2, Copy, Check, FileText } from 'lucide-react';
+import { X, ChevronDown, ChevronUp, User, CreditCard, Home, Edit2, Save, Link as LinkIcon, ExternalLink, Trash2, Copy, Check, FileText, RotateCcw } from 'lucide-react';
 import { useData } from '../contexts/DataContext';
 import { useUI } from '../contexts/UIContext';
 import {
@@ -393,19 +393,70 @@ export default function RoomDetailsModal({ room, tenant, onClose }) {
         };
     }, [tenant, editForm.rent, isEditing, revisionDetails]);
 
+    const configuredRevisionPct = Number(settings?.rentRevisionPct ?? 10);
+
     const handleMarkRentRevised = async () => {
         if (!tenant?.id) return;
         const todayStr = new Date().toISOString().split('T')[0];
+        const baseRent = Number(tenant.rent || editForm.rent || 0) || 0;
+        const hasManualEdit = isEditing && editForm.rent !== undefined && editForm.rent !== '' && Number(editForm.rent) !== Number(tenant.rent);
+        const newRent = hasManualEdit
+            ? Number(editForm.rent)
+            : Math.round(baseRent * (1 + configuredRevisionPct / 100));
+
         const payload = {
             lastRevision: todayStr,
-            lastRent: tenant.rent || editForm.rent || 0
+            lastRent: baseRent,
+            rent: newRent,
+            prevLastRevision: tenant.lastRevision || null,
+            prevLastRent: tenant.lastRent ?? null
         };
         try {
             setIsSaving(true);
             await updateTenant(tenant.id, payload);
-            showToast("Rent revision marked as completed!", "success");
+            if (isEditing) {
+                setEditForm(prev => ({
+                    ...prev,
+                    rent: String(newRent),
+                    lastRevision: todayStr
+                }));
+            }
+            showToast(`Rent revision completed (${formatINR(baseRent)} → ${formatINR(newRent)})!`, "success");
         } catch (e) {
             showToast("Failed to update rent revision: " + e.message, "error");
+        } finally {
+            setIsSaving(false);
+        }
+    };
+
+    const handleUndoRentRevision = async () => {
+        if (!tenant?.id) return;
+        const restoredRent = (tenant.lastRent !== undefined && tenant.lastRent !== null && Number(tenant.lastRent) > 0)
+            ? Number(tenant.lastRent)
+            : Number(tenant.rent || 0);
+        const restoredLastRevision = tenant.prevLastRevision ?? null;
+        const restoredLastRent = tenant.prevLastRent ?? null;
+
+        const payload = {
+            rent: restoredRent,
+            lastRevision: restoredLastRevision,
+            lastRent: restoredLastRent,
+            prevLastRevision: null,
+            prevLastRent: null
+        };
+        try {
+            setIsSaving(true);
+            await updateTenant(tenant.id, payload);
+            if (isEditing) {
+                setEditForm(prev => ({
+                    ...prev,
+                    rent: String(restoredRent),
+                    lastRevision: restoredLastRevision || ''
+                }));
+            }
+            showToast(`Rent revision undone. Rent restored to ${formatINR(restoredRent)}.`, "success");
+        } catch (e) {
+            showToast("Failed to undo rent revision: " + e.message, "error");
         } finally {
             setIsSaving(false);
         }
@@ -582,54 +633,70 @@ export default function RoomDetailsModal({ room, tenant, onClose }) {
 
                                     {/* Rent Revision Checkbox Container */}
                                     <div className="col-span-2 pt-3 border-t border-slate-100">
-                                        <label className={`flex items-start gap-3 p-3 rounded-2xl transition ${
+                                        <div className={`flex items-start gap-3 p-3 rounded-2xl transition ${
                                             revisionDetails.isDue
-                                                ? 'bg-amber-50/80 border border-amber-200/80 cursor-pointer hover:bg-amber-100/80'
+                                                ? 'bg-amber-50/80 border border-amber-200/80 hover:bg-amber-100/80'
                                                 : revisionDetails.isRecentlyCompleted
-                                                    ? 'bg-emerald-50/80 border border-emerald-200/80 cursor-not-allowed'
-                                                    : 'bg-slate-50 border border-slate-200/60 opacity-60 cursor-not-allowed'
+                                                    ? 'bg-emerald-50/80 border border-emerald-200/80'
+                                                    : 'bg-slate-50 border border-slate-200/60 opacity-60'
                                         }`}>
-                                            <div className="relative flex items-center mt-0.5">
+                                            <label className="relative flex items-center mt-0.5 cursor-pointer">
                                                 <input
                                                     type="checkbox"
                                                     checked={revisionDetails.isRecentlyCompleted}
-                                                    disabled={!revisionDetails.isDue || isSaving}
+                                                    disabled={(!revisionDetails.isDue && !revisionDetails.isRecentlyCompleted) || isSaving}
                                                     onChange={(e) => {
                                                         if (e.target.checked && revisionDetails.isDue) {
                                                             handleMarkRentRevised();
+                                                        } else if (!e.target.checked && revisionDetails.isRecentlyCompleted) {
+                                                            handleUndoRentRevision();
                                                         }
                                                     }}
-                                                    className="peer size-5 appearance-none rounded-md border-2 border-slate-300 checked:bg-emerald-500 checked:border-emerald-500 disabled:opacity-60 transition cursor-pointer"
+                                                    className="peer size-5 appearance-none rounded-md border-2 border-slate-300 checked:bg-emerald-500 checked:border-emerald-500 disabled:opacity-60 transition cursor-pointer disabled:cursor-not-allowed"
                                                 />
                                                 <svg className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-3.5 h-3.5 text-white opacity-0 peer-checked:opacity-100 pointer-events-none transition" viewBox="0 0 14 14" fill="none">
                                                     <path d="M11.6666 3.5L5.24992 9.91667L2.33325 7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
                                                 </svg>
-                                            </div>
+                                            </label>
                                             <div className="flex-1 min-w-0">
-                                                <div className="text-xs font-bold text-slate-800 flex items-center justify-between gap-2">
+                                                <div className="text-xs font-bold text-slate-800 flex items-center justify-between gap-2 flex-wrap">
                                                     <span>Rent Revision Status</span>
-                                                    {revisionDetails.isDue && (
-                                                        <span className="text-[10px] bg-amber-200 text-amber-900 font-extrabold px-2 py-0.5 rounded-full uppercase shrink-0">
-                                                            {revisionDetails.isOverdue ? `${Math.abs(revisionDetails.daysRemaining)} days overdue` : `Due in ${revisionDetails.daysRemaining} days`}
-                                                        </span>
-                                                    )}
-                                                    {revisionDetails.isRecentlyCompleted && (
-                                                        <span className="text-[10px] bg-emerald-200 text-emerald-900 font-extrabold px-2 py-0.5 rounded-full uppercase shrink-0">
-                                                            Completed
-                                                        </span>
-                                                    )}
+                                                    <div className="flex items-center gap-1.5 shrink-0">
+                                                        {revisionDetails.isDue && (
+                                                            <span className="text-[10px] bg-amber-200 text-amber-900 font-extrabold px-2 py-0.5 rounded-full uppercase">
+                                                                {revisionDetails.isOverdue ? `${Math.abs(revisionDetails.daysRemaining)} days overdue` : `Due in ${revisionDetails.daysRemaining} days`}
+                                                            </span>
+                                                        )}
+                                                        {revisionDetails.isRecentlyCompleted && (
+                                                            <>
+                                                                <span className="text-[10px] bg-emerald-200 text-emerald-900 font-extrabold px-2 py-0.5 rounded-full uppercase">
+                                                                    Completed
+                                                                </span>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={handleUndoRentRevision}
+                                                                    disabled={isSaving}
+                                                                    title="Undo rent revision and restore previous rent"
+                                                                    className="inline-flex items-center gap-1 text-[10px] bg-white hover:bg-rose-50 text-slate-700 hover:text-rose-700 border border-slate-200 hover:border-rose-200 font-extrabold px-2 py-0.5 rounded-full uppercase transition disabled:opacity-50"
+                                                                >
+                                                                    <RotateCcw size={10} />
+                                                                    Undo
+                                                                </button>
+                                                            </>
+                                                        )}
+                                                    </div>
                                                 </div>
                                                 <p className="text-[11px] text-slate-500 font-medium leading-relaxed mt-1">
                                                     {revisionDetails.isDue ? (
-                                                        "Rent revision is due — check this box to mark completed for this year & remove from Dashboard alert."
+                                                        `Rent revision is due — check this box to apply +${configuredRevisionPct}% revision & mark completed for this year.`
                                                     ) : revisionDetails.isRecentlyCompleted ? (
-                                                        `Rent revision marked completed on ${tenant.lastRevision || 'today'}. Will re-enable 1 month prior to next due date.`
+                                                        `Rent revision marked completed on ${tenant.lastRevision || 'today'}. Uncheck or click Undo to revert.`
                                                     ) : (
                                                         `Next revision due in ${revisionDetails.daysRemaining} days (${revisionDetails.nextDueFormatted}). Checkbox will enable 1 month prior.`
                                                     )}
                                                 </p>
                                             </div>
-                                        </label>
+                                        </div>
                                     </div>
                                 </div>
                             ) : (
@@ -794,17 +861,28 @@ export default function RoomDetailsModal({ room, tenant, onClose }) {
 
                     {/* Bottom Actions - Sticky/Fixed usually, but inline here for now */}
                     <div className="mt-8 flex items-center justify-end gap-3 pt-6 border-t border-stone-100">
-                        <button
-                            onClick={handleMarkRentRevised}
-                            disabled={!isOccupied || isSaving || revisionDetails.isRecentlyCompleted}
-                            className={`px-5 py-2.5 text-sm font-bold rounded-xl shadow-sm transition ${
-                                revisionDetails.isDue
-                                    ? 'bg-amber-500 hover:bg-amber-600 text-white shadow-amber-200 cursor-pointer'
-                                    : 'bg-stone-200 text-slate-400 cursor-not-allowed opacity-60'
-                            }`}
-                        >
-                            Mark Rent Revised
-                        </button>
+                        {revisionDetails.isRecentlyCompleted ? (
+                            <button
+                                onClick={handleUndoRentRevision}
+                                disabled={!isOccupied || isSaving}
+                                className="inline-flex items-center gap-1.5 px-5 py-2.5 text-sm font-bold rounded-xl shadow-sm transition bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-700 border border-slate-200 hover:border-rose-200 cursor-pointer disabled:opacity-50"
+                            >
+                                <RotateCcw size={15} />
+                                Undo Rent Revision
+                            </button>
+                        ) : (
+                            <button
+                                onClick={handleMarkRentRevised}
+                                disabled={!isOccupied || isSaving}
+                                className={`px-5 py-2.5 text-sm font-bold rounded-xl shadow-sm transition ${
+                                    revisionDetails.isDue
+                                        ? 'bg-amber-500 hover:bg-amber-600 text-white shadow-amber-200 cursor-pointer'
+                                        : 'bg-stone-200 text-slate-400 cursor-not-allowed opacity-60'
+                                }`}
+                            >
+                                Mark Rent Revised (+{configuredRevisionPct}%)
+                            </button>
+                        )}
 
                         <div className="flex items-center gap-2">
                             <button
