@@ -21,6 +21,7 @@ import Vault from './pages/Vault';
 
 import BiometricLock from './components/BiometricLock';
 import Login from './pages/Login';
+import EmailLoginDemo from './pages/EmailLoginDemo';
 
 // Protected Route Wrapper
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
@@ -57,6 +58,7 @@ function App() {
                     <Router>
                         <Routes>
                             <Route path="/login" element={<Login />} />
+                            <Route path="/email-login-demo" element={<EmailLoginDemo />} />
                             <Route path="/upload/:token" element={<TenantUpload />} />
                             <Route path="/" element={
                                 <ProtectedRoute>
