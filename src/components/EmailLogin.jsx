@@ -44,6 +44,7 @@ export default function EmailLogin({
     appName = 'Monolith',
     logo,
     initialEmail = '',
+    forceFullMotion = false,
 }) {
     const inputId = useId();
     const errorId = useId();
@@ -54,7 +55,8 @@ export default function EmailLogin({
     const [isFocused, setIsFocused] = useState(false);
     const [submittedEmail, setSubmittedEmail] = useState('');
 
-    const prefersReducedMotion = usePrefersReducedMotion();
+    const osReducedMotion = usePrefersReducedMotion();
+    const prefersReducedMotion = forceFullMotion ? false : osReducedMotion;
     const isEmailValid = EMAIL_REGEX.test(email.trim());
 
     // DOM refs for GSAP (transform, opacity, and SVG path only — no layout thrash)
@@ -277,10 +279,10 @@ export default function EmailLogin({
 
         // Prepare email text pour layer & SVG checkmark path starting from bar
         gsap.set(pourTextRef.current, {
-            opacity: 0.92,
-            x: -24,
-            y: -26,
-            scale: 0.9,
+            opacity: 0.9,
+            x: -36,
+            y: 0,
+            scale: 0.95,
             transformOrigin: '50% 50%',
         });
         gsap.set(checkPathRef.current, {
@@ -294,11 +296,11 @@ export default function EmailLogin({
         tl.to(
             pourTextRef.current,
             {
-                x: 0,
-                y: 4,
-                scale: 0.25,
+                x: -4,
+                y: 10,
+                scale: 0.2,
                 opacity: 0,
-                duration: 0.42,
+                duration: 0.4,
                 ease: 'power3.in',
             },
             0
@@ -325,16 +327,16 @@ export default function EmailLogin({
                 },
                 0.34
             )
-            // 4. Heading & subtext crossfade (0.45s -> 0.95s)
+            // 4. Heading & subtext crossfade in sync with checkmark morph
             .to(
                 [headingIdleRef.current, subtextIdleRef.current],
                 {
                     opacity: 0,
                     y: -6,
-                    duration: 0.24,
+                    duration: 0.22,
                     ease: 'power2.in',
                 },
-                0.42
+                0.2
             )
             .fromTo(
                 [headingSuccessRef.current, subtextSuccessRef.current],
@@ -342,13 +344,13 @@ export default function EmailLogin({
                 {
                     opacity: 1,
                     y: 0,
-                    duration: 0.42,
+                    duration: 0.4,
                     stagger: 0.06,
                     ease: 'power3.out',
                 },
-                0.6
+                0.42
             )
-            // 5. "Use a different email" fades in below (0.85s -> 1.18s)
+            // 5. "Use a different email" fades in below (0.82s -> 1.16s)
             .fromTo(
                 resetBtnRef.current,
                 { opacity: 0, y: 6 },
@@ -358,7 +360,7 @@ export default function EmailLogin({
                     duration: 0.34,
                     ease: 'power2.out',
                 },
-                0.85
+                0.82
             );
 
         activeTimelineRef.current = tl;
