@@ -26,7 +26,6 @@ interface DataContextType {
     importantNotes: ImportantNote[];
     vaultDocuments: VaultDocument[];
     error: Error | null;
-    debugUser: { email: string };
     rooms: Record<string, RoomData>;
     settings: AppSettings;
     loading: boolean;
@@ -82,11 +81,11 @@ export function DataProvider({ children }: { children: ReactNode }) {
     const [rooms, setRooms] = useState<Record<string, RoomData>>(IMMUTABLE_ROOMS_DATA);
 
     // Subscriptions
-    const { currentUser } = useAuth();
+    const { currentUser, isAuthorized } = useAuth();
     const { showToast } = useUI();
 
     useEffect(() => {
-        if (!currentUser) return;
+        if (!currentUser || !isAuthorized) return;
 
         const autoSetPendingRentForTenants = async (tenantMap: Record<string, Tenant>) => {
             try {
@@ -273,7 +272,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
             unsubImportant();
             unsubVault();
         };
-    }, [currentUser]);
+    }, [currentUser, isAuthorized]);
 
     const updateRentStatus = async (_roomId: string, key: string, currentStatus: string, tenantData: Tenant, year: number, monthIndex: number, deductionDays?: number) => {
         let newStatus = 'Pending';
@@ -527,7 +526,6 @@ export function DataProvider({ children }: { children: ReactNode }) {
         importantNotes,
         vaultDocuments,
         error,
-        debugUser: { email: 'Check AuthContext' },
         rooms,
         settings,
         loading,

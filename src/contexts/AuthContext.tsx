@@ -1,27 +1,32 @@
 import { createContext, useContext, useEffect, useState, useRef, ReactNode } from 'react';
 import {
     onAuthStateChanged,
-    signInWithPopup,
     signInWithRedirect,
     getRedirectResult,
     signOut,
     GoogleAuthProvider,
     signInWithCredential,
     sendSignInLinkToEmail,
-    isSignInWithEmailLink,
     signInWithEmailLink,
     User,
     UserCredential,
     ActionCodeSettings
 } from 'firebase/auth';
-import { auth, googleProvider } from '../services/firebase';
+import { doc, getDoc } from 'firebase/firestore';
+import { auth, db, googleProvider } from '../services/firebase';
 import { Capacitor } from '@capacitor/core';
 import { FirebaseAuthentication } from '@capacitor-firebase/authentication';
 import { App } from '@capacitor/app';
 import { NativeBiometric } from '@capgo/capacitor-native-biometric';
 
+export type UserRole = 'admin' | 'staff' | 'viewer';
+
 interface AuthContextType {
     currentUser: User | null;
+    role: UserRole | null;
+    isAuthorized: boolean;
+    authzLoading: boolean;
+    authzError: Error | null;
     loginWithGoogle: () => Promise<UserCredential | void>;
     sendMagicLink: (email: string) => Promise<void>;
     completeMagicLinkSignIn: (email: string, href?: string) => Promise<UserCredential>;
@@ -37,14 +42,26 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export function useAuth() {
     const context = useContext(AuthContext);
     if (!context) {
-        return context as unknown as AuthContextType;
+        throw new Error('useAuth must be used within an AuthProvider');
     }
     return context;
+}
+
+async function checkCollectionForEmail(collectionName: string, emailVariants: string[]): Promise<boolean> {
+    const snapshots = await Promise.all(
+        emailVariants.map((email) => getDoc(doc(db, collectionName, email)))
+    );
+    return snapshots.some((snap) => snap.exists());
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
     const [currentUser, setCurrentUser] = useState<User | null>(null);
     const [loading, setLoading] = useState(true);
+    const [role, setRole] = useState<UserRole | null>(null);
+    const [isAuthorized, setIsAuthorized] = useState(false);
+    const [authzLoading, setAuthzLoading] = useState(false);
+    const [authzError, setAuthzError] = useState<Error | null>(null);
+
     // Default to LOCKED if native, to force check on launch
     const [isAppLocked, setIsAppLocked] = useState(Capacitor.isNativePlatform());
 
@@ -110,6 +127,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     async function logout(): Promise<void> {
+        setRole(null);
+        setIsAuthorized(false);
+        setAuthzLoading(false);
+        setAuthzError(null);
+
         if (Capacitor.isNativePlatform()) {
             await FirebaseAuthentication.signOut();
             await signOut(auth);
@@ -137,13 +159,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             if (isMounted) {
                 unsubscribeAuth = onAuthStateChanged(auth, (user) => {
                     if (isMounted) {
-                        setCurrentUser(user);
-                        setLoading(false);
-
-                        if (!user) {
+                        if (user) {
+                            // Start authzLoading synchronously with currentUser so no protected UI flashes
+                            setAuthzLoading(true);
+                            setAuthzError(null);
+                        } else {
+                            setRole(null);
+                            setIsAuthorized(false);
+                            setAuthzLoading(false);
+                            setAuthzError(null);
                             // If logged out, unlock (login screen handles protection)
                             setIsAppLocked(false);
                         }
+                        setCurrentUser(user);
+                        setLoading(false);
                     }
                 });
             }
@@ -183,6 +212,71 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         };
     }, []);
 
+    // Resolve allowlist role on every fresh sign-in / currentUser change (never cached)
+    useEffect(() => {
+        let cancelled = false;
+
+        async function resolveAuthorization() {
+            if (!currentUser) {
+                setRole(null);
+                setIsAuthorized(false);
+                setAuthzLoading(false);
+                setAuthzError(null);
+                return;
+            }
+
+            const rawEmail = currentUser.email?.trim();
+            if (!rawEmail) {
+                setRole(null);
+                setIsAuthorized(false);
+                setAuthzError(new Error('Signed-in account has no email address.'));
+                setAuthzLoading(false);
+                return;
+            }
+
+            setAuthzLoading(true);
+            setAuthzError(null);
+
+            const lowerEmail = rawEmail.toLowerCase();
+            const emailVariants = rawEmail === lowerEmail ? [rawEmail] : [rawEmail, lowerEmail];
+
+            try {
+                const [isAdmin, isStaff, isViewer] = await Promise.all([
+                    checkCollectionForEmail('adminUsers', emailVariants),
+                    checkCollectionForEmail('authorizedUsers', emailVariants),
+                    checkCollectionForEmail('viewerUsers', emailVariants),
+                ]);
+
+                if (cancelled) return;
+
+                let resolvedRole: UserRole | null = null;
+                if (isAdmin) resolvedRole = 'admin';
+                else if (isStaff) resolvedRole = 'staff';
+                else if (isViewer) resolvedRole = 'viewer';
+
+                setRole(resolvedRole);
+                setIsAuthorized(resolvedRole !== null);
+                setAuthzError(null);
+            } catch (err) {
+                if (cancelled) return;
+                console.error('Authorization allowlist lookup failed (failing closed):', err);
+                setRole(null);
+                setIsAuthorized(false);
+                setAuthzError(err instanceof Error ? err : new Error('Authorization check failed'));
+            } finally {
+                if (!cancelled) {
+                    setAuthzLoading(false);
+                }
+            }
+        }
+
+        resolveAuthorization();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [currentUser]);
+
     // 15 minutes in milliseconds
     const AUTO_LOGOUT_TIME = 15 * 60 * 1000;
 
@@ -218,6 +312,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const value: AuthContextType = {
         currentUser,
+        role,
+        isAuthorized,
+        authzLoading,
+        authzError,
         loginWithGoogle,
         sendMagicLink,
         completeMagicLinkSignIn,

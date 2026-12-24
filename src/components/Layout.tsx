@@ -22,8 +22,15 @@ interface LayoutProps {
 }
 
 export default function Layout({ children }: LayoutProps) {
-    const { currentUser, logout } = useAuth();
+    const { currentUser, role, logout } = useAuth();
     const location = useLocation();
+    const isAdmin = role === 'admin';
+    const tierLabel =
+        role === 'admin'
+            ? 'Admin Access'
+            : role === 'staff'
+              ? 'Staff Access'
+              : 'Viewer (Read-Only)';
 
     const isActive = (path: string) => location.pathname === path;
 
@@ -66,9 +73,13 @@ export default function Layout({ children }: LayoutProps) {
                     <NavItem to="/expenses" icon={Wallet} label="Expenses" />
                     <NavItem to="/diary" icon={BookOpen} label="Personal Diary" />
                     <NavItem to="/vault" icon={FolderLock} label="Personal Vault" />
-                    <div className="h-px bg-stone-100 my-2"></div>
-                    <NavItem to="/admin" icon={UserIcon} label="Admin" />
-                    <NavItem to="/settings" icon={SettingsIcon} label="Settings" />
+                    {isAdmin && (
+                        <>
+                            <div className="h-px bg-stone-100 my-2"></div>
+                            <NavItem to="/admin" icon={UserIcon} label="Admin" />
+                            <NavItem to="/settings" icon={SettingsIcon} label="Settings" />
+                        </>
+                    )}
                 </nav>
 
                 <div className="pt-6 border-t border-stone-100">
@@ -83,15 +94,17 @@ export default function Layout({ children }: LayoutProps) {
                                 />
                                 <div className="flex-1 min-w-0">
                                     <p className="text-sm font-bold text-slate-700 truncate">{currentUser.displayName}</p>
-                                    <p className="text-[10px] font-medium text-slate-400 truncate">Admin Access</p>
+                                    <p className="text-[10px] font-medium text-slate-400 truncate">{tierLabel}</p>
                                 </div>
-                                <Link
-                                    to="/settings"
-                                    className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-50 transition-colors"
-                                    title="Settings"
-                                >
-                                    <SettingsIcon size={16} />
-                                </Link>
+                                {isAdmin && (
+                                    <Link
+                                        to="/settings"
+                                        className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-50 transition-colors"
+                                        title="Settings"
+                                    >
+                                        <SettingsIcon size={16} />
+                                    </Link>
+                                )}
                                 <button
                                     onClick={logout}
                                     className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
@@ -133,13 +146,15 @@ export default function Layout({ children }: LayoutProps) {
                         >
                             <FolderLock size={18} />
                         </Link>
-                        <Link
-                            to="/settings"
-                            className="p-1.5 rounded-xl bg-stone-100 text-slate-600 hover:text-slate-900 transition-colors"
-                            title="Settings"
-                        >
-                            <SettingsIcon size={18} />
-                        </Link>
+                        {isAdmin && (
+                            <Link
+                                to="/settings"
+                                className="p-1.5 rounded-xl bg-stone-100 text-slate-600 hover:text-slate-900 transition-colors"
+                                title="Settings"
+                            >
+                                <SettingsIcon size={18} />
+                            </Link>
+                        )}
                         {currentUser && (
                             <img src={currentUser.photoURL || ''} className="w-8 h-8 rounded-full border border-stone-200 shadow-sm" />
                         )}

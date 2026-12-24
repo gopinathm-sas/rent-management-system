@@ -1,6 +1,7 @@
 import { useState, FormEvent, useMemo } from 'react';
 import { useData } from '../contexts/DataContext';
 import { useUI } from '../contexts/UIContext';
+import { useAuth } from '../contexts/AuthContext';
 import { 
     Trash2, Plus, Calendar, Tag, FileText, IndianRupee, Filter, 
     Edit2, Save, X, FolderPlus, Repeat, CheckCircle2, Clock, 
@@ -36,6 +37,8 @@ export default function Expenses() {
         globalYear 
     } = useData();
     const { showToast, confirm } = useUI();
+    const { role } = useAuth();
+    const isViewer = role === 'viewer';
     const year = globalYear;
 
     // Custom categories loaded from localStorage
@@ -577,6 +580,7 @@ export default function Expenses() {
             </div>
 
             {/* Add Expense Form */}
+            {!isViewer && (
             <div className="bg-white rounded-3xl shadow-sm border border-slate-200 p-6">
                 <div className="flex items-center justify-between mb-4">
                     <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
@@ -726,6 +730,7 @@ export default function Expenses() {
                     </div>
                 </form>
             </div>
+            )}
 
             {/* Modal for Adding New Custom Category */}
             {showCategoryModal && (
@@ -1128,6 +1133,7 @@ export default function Expenses() {
                                                 ₹{Number(item.amount).toLocaleString('en-IN')}
                                             </td>
                                             <td className="px-6 py-4 text-right">
+                                                {!isViewer && (
                                                 <div className="flex items-center gap-1 justify-end opacity-0 group-hover:opacity-100 transition-opacity">
                                                     <button
                                                         onClick={() => handleEditClick(item)}
@@ -1144,6 +1150,7 @@ export default function Expenses() {
                                                         <Trash2 size={15} />
                                                     </button>
                                                 </div>
+                                                )}
                                             </td>
                                         </tr>
                                     );

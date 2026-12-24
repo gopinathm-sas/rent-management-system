@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { useData } from '../contexts/DataContext';
 import { useUI } from '../contexts/UIContext';
+import { useAuth } from '../contexts/AuthContext';
 import {
     BookOpen,
     Search,
@@ -155,6 +156,9 @@ export default function Diary() {
         saveImportantNote,
         deleteImportantNote
     } = useData();
+    const { showToast } = useUI();
+    const { role } = useAuth();
+    const isViewer = role === 'viewer';
 
     const todayDateKey = useMemo(() => getLocalDateKey(new Date()), []);
 
@@ -399,23 +403,27 @@ export default function Diary() {
                                 </div>
 
                                 {/* Add Today's Note Button */}
-                                <button
-                                    onClick={handleOpenTodayNote}
-                                    className="flex items-center gap-2 px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-2xl text-xs md:text-sm font-bold shadow-md hover:shadow-lg active:scale-95 transition-all"
-                                >
-                                    <Plus size={16} />
-                                    <span>{hasTodayNote ? "Edit Today's Note" : "Write Today's Note"}</span>
-                                </button>
+                                {!isViewer && (
+                                    <button
+                                        onClick={handleOpenTodayNote}
+                                        className="flex items-center gap-2 px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-2xl text-xs md:text-sm font-bold shadow-md hover:shadow-lg active:scale-95 transition-all"
+                                    >
+                                        <Plus size={16} />
+                                        <span>{hasTodayNote ? "Edit Today's Note" : "Write Today's Note"}</span>
+                                    </button>
+                                )}
                             </>
                         ) : (
                             /* Add Important Note Button */
-                            <button
-                                onClick={() => handleOpenImportantNote()}
-                                className="flex items-center gap-2 px-5 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-2xl text-xs md:text-sm font-bold shadow-md hover:shadow-lg active:scale-95 transition-all"
-                            >
-                                <Plus size={16} />
-                                <span>New Important Note</span>
-                            </button>
+                            !isViewer && (
+                                <button
+                                    onClick={() => handleOpenImportantNote()}
+                                    className="flex items-center gap-2 px-5 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-2xl text-xs md:text-sm font-bold shadow-md hover:shadow-lg active:scale-95 transition-all"
+                                >
+                                    <Plus size={16} />
+                                    <span>New Important Note</span>
+                                </button>
+                            )
                         )}
                     </div>
                 </div>
@@ -729,7 +737,7 @@ export default function Diary() {
                 <>
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 items-start">
                         {/* 1. Prompt Card: Today's Note (if not created yet and not filtering out) */}
-                        {!hasTodayNote && !selectedTag && !searchQuery && (
+                        {!isViewer && !hasTodayNote && !selectedTag && !searchQuery && (
                             <div
                                 onClick={handleOpenTodayNote}
                                 className="group cursor-pointer border-2 border-dashed border-amber-300 hover:border-amber-500 bg-amber-50/50 hover:bg-amber-50/80 rounded-3xl p-6 min-h-[220px] flex flex-col justify-center items-center text-center transition-all duration-200 hover:-translate-y-1 hover:shadow-lg shadow-amber-500/5 relative overflow-hidden"
@@ -871,7 +879,7 @@ export default function Diary() {
                 <>
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 items-start">
                         {/* New Important Note Card Trigger */}
-                        {!selectedTag && !selectedCategory && !searchQuery && (
+                        {!isViewer && !selectedTag && !selectedCategory && !searchQuery && (
                             <div
                                 onClick={() => handleOpenImportantNote()}
                                 className="group cursor-pointer border-2 border-dashed border-amber-300 hover:border-amber-500 bg-amber-50/50 hover:bg-amber-50/80 rounded-3xl p-6 min-h-[240px] flex flex-col justify-center items-center text-center transition-all duration-200 hover:-translate-y-1 hover:shadow-lg shadow-amber-500/5 relative overflow-hidden"
@@ -1016,8 +1024,20 @@ export default function Diary() {
                         setIsDailyEditorOpen(false);
                         setActiveDateKey(null);
                     }}
-                    onSave={saveDiaryNote}
-                    onDelete={deleteDiaryNote}
+                    onSave={async (dKey, data) => {
+                        if (isViewer) {
+                            showToast('Read-only account — diary notes cannot be modified.', 'info');
+                            return;
+                        }
+                        await saveDiaryNote(dKey, data);
+                    }}
+                    onDelete={async (dKey) => {
+                        if (isViewer) {
+                            showToast('Read-only account — diary notes cannot be deleted.', 'info');
+                            return;
+                        }
+                        await deleteDiaryNote(dKey);
+                    }}
                 />
             )}
 
@@ -1030,8 +1050,20 @@ export default function Diary() {
                         setIsImportantModalOpen(false);
                         setActiveImportantNote(null);
                     }}
-                    onSave={saveImportantNote}
-                    onDelete={deleteImportantNote}
+                    onSave={async (id, data) => {
+                        if (isViewer) {
+                            showToast('Read-only account — important notes cannot be modified.', 'info');
+                            return;
+                        }
+                        await saveImportantNote(id, data);
+                    }}
+                    onDelete={async (id) => {
+                        if (isViewer) {
+                            showToast('Read-only account — important notes cannot be deleted.', 'info');
+                            return;
+                        }
+                        await deleteImportantNote(id);
+                    }}
                 />
             )}
         </div>

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useData } from '../contexts/DataContext';
 import { useUI } from '../contexts/UIContext';
+import { useAuth } from '../contexts/AuthContext';
 import {
     findTenantForRoom,
     isOccupiedRecord,
@@ -35,6 +36,8 @@ const statusLabel = (status) => (!status || status === 'None' ? 'Not set' : stat
 export default function RentDetails() {
     const { rooms, tenants, loading, updateRentStatus, revertRentStatus, globalYear } = useData();
     const { showToast, confirm } = useUI();
+    const { role } = useAuth();
+    const isViewer = role === 'viewer';
     const year = globalYear;
 
     // Prorated rent dialog state
@@ -75,6 +78,10 @@ export default function RentDetails() {
     );
 
     const handleCellClick = async (roomData, monthIndex, currentStatus) => {
+        if (isViewer) {
+            showToast('Read-only account — rent status cannot be modified.', 'info');
+            return;
+        }
         const tenantData = findTenantForRoom(tenants, roomData.roomId);
         if (!isOccupiedRecord(tenantData)) return;
 

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useData } from '../contexts/DataContext';
 import { useUI } from '../contexts/UIContext';
+import { useAuth } from '../contexts/AuthContext';
 import {
     findTenantForRoom,
     isOccupiedRecord,
@@ -39,6 +40,8 @@ const WhatsAppIcon = ({ size = 24, className = "" }) => (
 export default function WaterBill() {
     const { rooms, tenants, settings, loading, globalYear } = useData();
     const { showToast, confirm } = useUI();
+    const { role } = useAuth();
+    const isViewer = role === 'viewer';
     const year = globalYear;
 
     // UI State for Modal
@@ -78,6 +81,10 @@ export default function WaterBill() {
     );
 
     const handleCellClick = (room, monthIndex, isFuture, canShowHistory, currentVal, existingReset, prevVal, prevHistory) => {
+        if (isViewer) {
+            showToast('Read-only account — water readings cannot be modified.', 'info');
+            return;
+        }
         if (!canShowHistory && !isOccupiedRecord(findTenantForRoom(tenants, room.roomId))) return; // Ignore if vacant and no history
         if (isFuture) return;
 
@@ -406,7 +413,7 @@ export default function WaterBill() {
                     </div>
 
                     {/* Redo / Restore Cleared Month Readings Button */}
-                    {clearedBackup && year === clearedBackup.year && (
+                    {!isViewer && clearedBackup && year === clearedBackup.year && (
                         <button
                             onClick={handleRestoreClearedMonth}
                             className="px-3.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 font-bold text-xs rounded-2xl transition flex items-center gap-1.5 shadow-sm active:scale-95 animate-in fade-in"
@@ -418,7 +425,7 @@ export default function WaterBill() {
                     )}
 
                     {/* Clear Active Month Water Readings Button (Current Month - 1) */}
-                    {year === activeBilling.year && (
+                    {!isViewer && year === activeBilling.year && (
                         <button
                             onClick={handleClearCurrentMonth}
                             className="px-3.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-xs rounded-2xl transition flex items-center gap-1.5 shadow-sm active:scale-95"

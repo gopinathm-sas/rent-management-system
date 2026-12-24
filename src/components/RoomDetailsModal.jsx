@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { X, ChevronDown, ChevronUp, User, CreditCard, Home, Edit2, Save, Link as LinkIcon, ExternalLink, Trash2, Copy, Check, FileText, RotateCcw } from 'lucide-react';
 import { useData } from '../contexts/DataContext';
 import { useUI } from '../contexts/UIContext';
+import { useAuth } from '../contexts/AuthContext';
 import {
     computeWaterForMonth,
     getDefaultWaterRateForRoom,
@@ -20,6 +21,8 @@ export default function RoomDetailsModal({ room, tenant, onClose }) {
     if (!room) return null;
     const { updateTenant, createTenant, settings } = useData();
     const { showToast, confirm } = useUI();
+    const { role } = useAuth();
+    const isViewer = role === 'viewer';
     const [viewingTextModal, setViewingTextModal] = useState(null); // null | { title, value }
 
 
@@ -477,7 +480,7 @@ export default function RoomDetailsModal({ room, tenant, onClose }) {
                         <p className="text-xs font-bold text-slate-400">ID: {room.roomId}</p>
                     </div>
                     <div className="flex items-center gap-2">
-                        {isOccupied && !isEditing && (
+                        {!isViewer && isOccupied && !isEditing && (
                             <button
                                 onClick={handleEditClick}
                                 className="p-2 bg-white rounded-full hover:bg-stone-200 transition text-slate-400 border border-stone-100 shadow-sm"
@@ -486,7 +489,7 @@ export default function RoomDetailsModal({ room, tenant, onClose }) {
                                 <Edit2 size={18} />
                             </button>
                         )}
-                        {isEditing && (
+                        {!isViewer && isEditing && (
                             <button
                                 onClick={handleSave}
                                 disabled={isSaving}
@@ -861,45 +864,49 @@ export default function RoomDetailsModal({ room, tenant, onClose }) {
 
                     {/* Bottom Actions - Sticky/Fixed usually, but inline here for now */}
                     <div className="mt-8 flex items-center justify-end gap-3 pt-6 border-t border-stone-100">
-                        {revisionDetails.isRecentlyCompleted ? (
-                            <button
-                                onClick={handleUndoRentRevision}
-                                disabled={!isOccupied || isSaving}
-                                className="inline-flex items-center gap-1.5 px-5 py-2.5 text-sm font-bold rounded-xl shadow-sm transition bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-700 border border-slate-200 hover:border-rose-200 cursor-pointer disabled:opacity-50"
-                            >
-                                <RotateCcw size={15} />
-                                Undo Rent Revision
-                            </button>
-                        ) : (
-                            <button
-                                onClick={handleMarkRentRevised}
-                                disabled={!isOccupied || isSaving}
-                                className={`px-5 py-2.5 text-sm font-bold rounded-xl shadow-sm transition ${
-                                    revisionDetails.isDue
-                                        ? 'bg-amber-500 hover:bg-amber-600 text-white shadow-amber-200 cursor-pointer'
-                                        : 'bg-stone-200 text-slate-400 cursor-not-allowed opacity-60'
-                                }`}
-                            >
-                                Mark Rent Revised (+{configuredRevisionPct}%)
-                            </button>
-                        )}
+                        {!isViewer && (
+                            <>
+                                {revisionDetails.isRecentlyCompleted ? (
+                                    <button
+                                        onClick={handleUndoRentRevision}
+                                        disabled={!isOccupied || isSaving}
+                                        className="inline-flex items-center gap-1.5 px-5 py-2.5 text-sm font-bold rounded-xl shadow-sm transition bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-700 border border-slate-200 hover:border-rose-200 cursor-pointer disabled:opacity-50"
+                                    >
+                                        <RotateCcw size={15} />
+                                        Undo Rent Revision
+                                    </button>
+                                ) : (
+                                    <button
+                                        onClick={handleMarkRentRevised}
+                                        disabled={!isOccupied || isSaving}
+                                        className={`px-5 py-2.5 text-sm font-bold rounded-xl shadow-sm transition ${
+                                            revisionDetails.isDue
+                                                ? 'bg-amber-500 hover:bg-amber-600 text-white shadow-amber-200 cursor-pointer'
+                                                : 'bg-stone-200 text-slate-400 cursor-not-allowed opacity-60'
+                                        }`}
+                                    >
+                                        Mark Rent Revised (+{configuredRevisionPct}%)
+                                    </button>
+                                )}
 
-                        <div className="flex items-center gap-2">
-                            <button
-                                onClick={handleMarkVacant}
-                                className="px-5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold rounded-xl shadow-sm shadow-rose-200 transition"
-                            >
-                                Mark Vacant
-                            </button>
-                            <button
-                                onClick={handleSave}
-                                disabled={isSaving}
-                                className="p-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow-sm shadow-emerald-200 transition disabled:opacity-50"
-                                title="Save Changes"
-                            >
-                                <Save size={20} />
-                            </button>
-                        </div>
+                                <div className="flex items-center gap-2">
+                                    <button
+                                        onClick={handleMarkVacant}
+                                        className="px-5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold rounded-xl shadow-sm shadow-rose-200 transition"
+                                    >
+                                        Mark Vacant
+                                    </button>
+                                    <button
+                                        onClick={handleSave}
+                                        disabled={isSaving}
+                                        className="p-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow-sm shadow-emerald-200 transition disabled:opacity-50"
+                                        title="Save Changes"
+                                    >
+                                        <Save size={20} />
+                                    </button>
+                                </div>
+                            </>
+                        )}
 
                         <button
                             onClick={onClose}

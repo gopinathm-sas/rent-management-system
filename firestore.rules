@@ -3,7 +3,7 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     function isSignedIn() {
-      return request.auth != null;
+      return request.auth != null && request.auth.token.email_verified == true;
     }
 
     function userEmail() {
@@ -50,20 +50,20 @@ service cloud.firestore {
 
     // Authorization lists
     match /authorizedUsers/{email} {
-      allow get: if isSignedIn() && userEmail() == email;
+      allow get: if isSignedIn() && (userEmail() == email || userEmailLower() == email);
       allow list: if false;
       allow create, update, delete: if isAdminUser();
     }
 
     match /adminUsers/{email} {
-      allow get: if isSignedIn() && userEmail() == email;
+      allow get: if isSignedIn() && (userEmail() == email || userEmailLower() == email);
       allow list: if false;
       allow create, update, delete: if isAdminUser();
     }
 
     // Read-only viewer allowlist
     match /viewerUsers/{email} {
-      allow get: if isSignedIn() && userEmail() == email;
+      allow get: if isSignedIn() && (userEmail() == email || userEmailLower() == email);
       allow list: if false;
       allow create, update, delete: if isAdminUser();
     }
@@ -76,7 +76,7 @@ service cloud.firestore {
     // Global Application Settings (UPI details, billing defaults, property info)
     match /settings/{settingId} {
       allow read: if isStaffOrViewer();
-      allow write: if isStaff();
+      allow write: if isAdminUser();
     }
 
     // Personal budgeting stats
@@ -185,6 +185,7 @@ service cloud.firestore {
         && request.resource.data.inviteId is string
         && request.resource.data.roomId is string
         && request.resource.data.files is list
+        && request.resource.data.files.size() <= 20
         && isInviteValid(request.resource.data.inviteId)
         && request.resource.data.roomId == inviteDoc(request.resource.data.inviteId).data.roomId;
 

@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { useData } from '../contexts/DataContext';
 import { useUI } from '../contexts/UIContext';
+import { useAuth } from '../contexts/AuthContext';
 import { functions } from '../services/firebase';
 import { httpsCallable } from 'firebase/functions';
 import {
@@ -36,6 +37,8 @@ import { VaultDocument } from '../types';
 export default function Vault() {
     const { vaultDocuments, uploadVaultDocument, updateVaultDocumentTitle, deleteVaultDocument, reprocessVaultDocument } = useData();
     const { showToast } = useUI();
+    const { role } = useAuth();
+    const isViewer = role === 'viewer';
 
     const [activeTab, setActiveTab] = useState<'documents' | 'ask'>('documents');
     const [searchQuery, setSearchQuery] = useState('');
@@ -319,6 +322,7 @@ export default function Vault() {
             {activeTab === 'documents' ? (
                 <>
                     {/* Drag & Drop Upload Zone */}
+                    {!isViewer && (
                     <div
                         onDragOver={(e) => { e.preventDefault(); setDragActive(true); }}
                         onDragLeave={() => setDragActive(false)}
@@ -360,6 +364,7 @@ export default function Vault() {
                             <p className="text-[11px] text-slate-400 font-medium">Supports PDF, JPG, PNG, DOCX, TXT (Max 50MB)</p>
                         </div>
                     </div>
+                    )}
 
                     {/* Search & Filter Bar */}
                     <div className="flex items-center justify-between gap-4">
@@ -482,6 +487,7 @@ export default function Vault() {
                                                         >
                                                             {doc.title}
                                                         </h4>
+                                                        {!isViewer && (
                                                         <button
                                                             onClick={() => {
                                                                 setEditingDocId(doc.id);
@@ -492,6 +498,7 @@ export default function Vault() {
                                                         >
                                                             <Edit3 size={13} />
                                                         </button>
+                                                        )}
                                                     </div>
                                                 )}
                                                 <p className="text-[11px] text-slate-400 truncate mt-0.5 font-mono">
@@ -551,6 +558,7 @@ export default function Vault() {
                                                         </a>
                                                     </>
                                                 )}
+                                                {!isViewer && (
                                                 <button
                                                     onClick={() => setDocToDelete(doc)}
                                                     className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition"
@@ -558,6 +566,7 @@ export default function Vault() {
                                                 >
                                                     <Trash2 size={15} />
                                                 </button>
+                                                )}
                                             </div>
                                         </div>
                                     </div>
